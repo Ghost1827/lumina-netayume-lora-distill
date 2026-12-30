@@ -75,7 +75,7 @@ description: 面向 Lumina-Image 2.0 / NetaYume v4（DiT + Gemma-2-2B）的角�
 - 无需重新训练！对于标准 LoRA 权重（`lora_down.weight` + `lora_up.weight` + `alpha`），推理缩放因子为 $\frac{\alpha}{r} \times \text{strength}$。把权重文件里每一个 `*.alpha` 标量张量无损乘以 $k$（例如 `0.75`），即可把原版 `0.75` 的数学效果**比特级等价地**固化到校准版的 **`1.00`**！
 - 直接调用本 Skill 附带的 `scripts/calibrate_lora_1_0.py` 一键完成并自动做全字节校验。
 
-### 铁律 7：推理端三大稳定律（角色主权 / 视角防倒转 / 教师防过烤）
+### 铁律 7：推理端四大稳定律（角色主权 / 视角防倒转 / 教师防过烤 / 细线柔光与轻 Hires）
 1. **角色主权 vs 器官先验让步律**：
    - 叠**服装 / 材质 / 通用姿势**概念时，角色 `1.0cal` 稳锁 **`0.95 ~ 1.00`**，概念稳锁 **`0.95 ~ 1.00`**。
    - 唯有叠**强改写角色原有器官姿态**的概念（例如给带翘尾的猫娘叠自尾互动概念）时，将带尾角色 `1.0cal` 礼让至 **`0.65 ~ 0.75`** 并加负向 `two tails, multiple tails`，既保住人脸识别度又能交出器官几何控制权。
@@ -85,6 +85,11 @@ description: 面向 Lumina-Image 2.0 / NetaYume v4（DiT + Gemma-2-2B）的角�
 3. **自然暖调肤色律 + SDXL 教师防过烤律**：
    - 肤色避免写 `pale milky white skin` + 负向 `dark skin, heavy shadows`（容易洗成死白吸血鬼肌）；改用 `clean skin, warm healthy fair skin, soft rosy shading` + 负向 `pale skin, ghostly pale, washed out`。
    - 用 SDXL/WAI 产出蒸馏母图时：`dpmpp_2m / karras`、`CFG 5.0–5.5`、`CLIPSetLastLayer(-2)`、**负向总长度严控 `≤ 65 tokens`**（防止撑爆 SDXL 75-token 负向 CLIP 分块触发橘脸/毒绿过烤），且严禁使用 `14 步` 短 Hires。
+4. **细线轻厚涂柔光画风 + NetaYume 轻 Hires 精修律（根治粗黑赛璐璐与塑料眼）**：
+   - 蒸馏训练打标常用 `crisp clean anime lineart` 来统一线条，但**推理出图时切忌直接照抄这句**，否则在 NetaYume v4 单步直出上会逼出粗黑外轮廓、硬边赛璐璐与简化塑料眼。
+   - 正向改写：`delicate thin lineart, soft luminous semi-painterly anime illustration, highly detailed jewel-like glossy eyes with intricate sparkling iris reflections, soft rosy painterly shading, soft atmospheric bloom`；
+   - 负向补齐：`thick outlines, bold black lines, flat cel shading, plastic skin, simple eyes, two tails, multiple tails`；
+   - 追求画集级琉璃眼与发丝质感时，在一阶段 `832×1216`（24 步）后叠一段 **`ImageScale(1152×1680, lanczos) → VAEEncode → KSampler(steps=16, cfg=4.2, denoise=0.36, res_multistep/linear_quadratic)`** 轻 Hires 精修，可彻底消除粗糙描边并显著提升眼部通透细节。
 
 ### 铁律 8：零网盘隐私加密传包 + 根目录打包律
 - **严禁把敏感/私密训练母图传进 Google Drive 或公开网盘！**
