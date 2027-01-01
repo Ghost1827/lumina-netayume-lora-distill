@@ -21,10 +21,12 @@ lumina-netayume-lora-distill/
 ├── README.md                             # 仓库简介与安装说明
 ├── references/
 │   └── colab_lumina_l4_template.md       # Colab L4 (bf16) 训练单元模板（含免登录 Gemma-2 分词器补丁）
-└── scripts/
-    ├── pack_dataset_root.py              # 1:1 图文配对检查 + ZIP 根目录打包 + SHA-256 校验
-    ├── verify_safetensors.py             # safetensors 全字节偏移完整性与训练元数据核验
-    └── calibrate_lora_1_0.py             # 无损 .alpha 缩放脚本（甜点权重一键固化为 1.00）
+├── scripts/
+│   ├── pack_dataset_root.py              # 1:1 图文配对预检 + ZIP 根目录打包 + SHA-256 校验（支持 --colab 严格模式）
+│   ├── verify_safetensors.py             # safetensors 全字节偏移完整性与训练元数据核验
+│   └── calibrate_lora_1_0.py             # 无损 .alpha 缩放脚本（甜点权重一键固化为 1.00）
+└── tests/
+    └── test_pack_dataset_root.py         # 本地无 GPU 数据集预检与打包回归测试
 ```
 
 ## 快速安装为 Agent Skill
@@ -40,8 +42,14 @@ git clone https://github.com/Ghost1827/lumina-netayume-lora-distill.git \
 ## 常用脚本示例
 
 ```bash
-# 1. 打包数据集到 ZIP 根目录并校验完整性
-python scripts/pack_dataset_root.py ./raw_dataset ./dataset_my_concept.zip
+# 1a. 上传 Colab 前严格预检并打包（推荐：强制仅小写 .png/.txt、>=16 组、严格 1:1 无孤立/重名/重复 ZIP 条目）
+python scripts/pack_dataset_root.py --colab ./raw_dataset ./dataset_my_concept.zip
+
+# 1b. 仅执行 Colab 本地预检（不产出 ZIP、不消耗 GPU）
+python scripts/pack_dataset_root.py --colab --check-only ./raw_dataset
+
+# 1c. 通用打包模式（兼容合法 .jpg/.jpeg/.webp，不做隐式格式转换，仍拦截同 stem 冲突与缺/空标注）
+python scripts/pack_dataset_root.py ./raw_dataset ./dataset_general.zip
 
 # 2. 校验下载的 .safetensors 是否完整（防静默截断）
 python scripts/verify_safetensors.py ./my_concept_netayume_v4.safetensors
@@ -51,6 +59,9 @@ python scripts/calibrate_lora_1_0.py \
   --in ./my_char_ep08.safetensors \
   --out ./my_char_ep08_1.0cal.safetensors \
   --scale 0.75
+
+# 4. 运行本地无 GPU 回归测试
+python -m unittest discover -s tests -v
 ```
 
 ## License

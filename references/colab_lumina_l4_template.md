@@ -2,6 +2,7 @@
 
 > - 硬件要求：**NVIDIA L4 (24GB)** 或 **A100 (40GB/80GB)**，必须支持 `bf16`（T4 不可用）。
 > - 隐私原则：数据集仅存于 Colab 临时盘 `/content/dataset/`，**绝不写入 Google Drive**；Google Drive 仅保存最终产出的 `.safetensors` 与 `run_summary.txt`。
+> - 上传前本地预检：务必先用 `python scripts/pack_dataset_root.py --colab <src_dir> <out_zip>`（或先 `--colab --check-only <src_dir>`）确保根目录仅含小写 `.png` / `.txt`、至少 16 组、stem 严格 1:1 且无重复条目，避免白耗 Colab GPU 额度。
 > - 本模板所有命令行参数与补丁路径均经 6 炉 Colab L4 端到端实测验证。
 
 ---
@@ -83,14 +84,35 @@ DS_DIR = Path(f"/content/dataset/{CONCEPT_NAME}")
 shutil.rmtree(DS_DIR, ignore_errors=True)
 DS_DIR.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(DATASET_ZIP_PATH, "r") as zf:
+    zip_names = zf.namelist()
+    assert len(zip_names) == len(set(zip_names)), "❌ ZIP 根目录存在重复条目（请先用 --colab 重新打包）"
+    assert not any("/" in n or "\\" in n for n in zip_names), "❌ ZIP 含嵌套子目录（请打在根目录）"
     zf.extractall(DS_DIR)
 
-pngs = sorted(DS_DIR.glob("*.png"))
-txts = sorted(DS_DIR.glob("*.txt"))
-assert len(pngs) >= 16 and len(pngs) == len(txts), (
-    f"❌ 根目录图文异常: png={len(pngs)}, txt={len(txts)}（请用 scripts/pack_dataset_root.py 打在 ZIP 根目录）"
+all_files = sorted(p for p in DS_DIR.iterdir() if p.is_file())
+pngs = [p for p in all_files if p.suffix == ".png"]
+txts = [p for p in all_files if p.suffix == ".txt"]
+other_imgs = [p.name for p in all_files if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} and p.suffix != ".png"]
+upper_txts = [p.name for p in all_files if p.suffix.lower() == ".txt" and p.suffix != ".txt"]
+png_stems = {p.stem for p in pngs}
+txt_stems = {p.stem for p in txts}
+missing_txt = sorted(f"{s}.png" for s in (png_stems - txt_stems))
+orphan_txt = sorted(f"{s}.txt" for s in (txt_stems - png_stems))
+empty_txt = [p.name for p in txts if not p.read_text(encoding="utf-8-sig").strip()]
+assert (
+    len(pngs) >= 16
+    and not other_imgs
+    and not upper_txts
+    and not missing_txt
+    and not orphan_txt
+    and not empty_txt
+), (
+    f"❌ 根目录数据集校验失败: png={len(pngs)}, txt={len(txts)}, "
+    f"非小写PNG={other_imgs[:5]}, 非小写TXT={upper_txts[:5]}, "
+    f"缺标注={missing_txt[:5]}, 孤立TXT={orphan_txt[:5]}, 空标注={empty_txt[:5]}"
+    "（请先本地运行 python scripts/pack_dataset_root.py --colab <src_dir> <out_zip> 预检打包）"
 )
-log_summary(f"✅ 临时盘数据集就绪: 主集 {len(pngs)} 组（零正则），目标总步数 = {len(pngs) * NUM_REPEATS * MAX_EPOCHS}")
+log_summary(f"✅ 临时盘数据集就绪: 主集 {len(pngs)} 组（严格 1:1，零正则），目标总步数 = {len(pngs) * NUM_REPEATS * MAX_EPOCHS}")
 ```
 
 ---

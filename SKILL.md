@@ -94,7 +94,7 @@ description: 面向 Lumina-Image 2.0 / NetaYume v4（DiT + Gemma-2-2B）的角�
 ### 铁律 8：零网盘隐私加密传包 + 根目录打包律
 - **严禁把敏感/私密训练母图传进 Google Drive 或公开网盘！**
 - 推荐流程：
-  1. 本机用 `scripts/pack_dataset_root.py` 将 `*.png` + `*.txt` **直接打在 ZIP 根目录**（不要套一层子文件夹，避免 Colab 解压后 `DS_DIR.glob('*.png')` 读空！），同时校验 `testzip()` 并计算 `SHA-256`。
+  1. 本机用 `scripts/pack_dataset_root.py --colab <src_dir> <out_zip>`（或先用 `--colab --check-only <src_dir>` 预检）将严格小写的 `*.png` + `*.txt`（`>= 16` 组、stem 严格 1:1、无同 stem 歧义与孤立标注）**直接打在 ZIP 根目录**（不要套一层子文件夹，避免 Colab 解压后读空），同时校验 `testzip()`、条目唯一性并计算 `SHA-256`。通用打包场景仍可省略 `--colab` 兼容合法 JPG/JPEG/WebP。
   2. 用 AES-256-CTR 本地临时加密 + 一次性短隧道（限制 `aria2c -x 2 -s 2 -k 2M` 避免免费隧道多路限速断块）直传至 Colab 临时盘 `/content/`，**先解密到临时文件并通过 `sha256sum -c -` 校验，通过后才原子 `mv` 成正式 `.zip`**（失败自动删除残包）。
   3. 训练全程仅把生成的 `.safetensors` 权重和 `run_summary.txt` 写入 Google Drive，训练完自动执行 `runtime.unassign()` 关机省算力，临时盘数据集随实例销毁不留痕迹。
 
@@ -120,7 +120,7 @@ description: 面向 Lumina-Image 2.0 / NetaYume v4（DiT + Gemma-2-2B）的角�
 
 ## 六、配套脚本与参考文件
 
-- **`scripts/pack_dataset_root.py`**：校验 `png/txt` 1:1 配对、打包到 ZIP 根目录、自检 `testzip()` 并输出 SHA-256。
+- **`scripts/pack_dataset_root.py`**：校验图文 1:1 配对、打包到 ZIP 根目录、自检 `testzip()` + 唯一条目并输出 SHA-256；支持 `--colab` 严格预检（仅小写 `.png/.txt`、`>= 16` 组、拦截孤立标注/同 stem 歧义）与 `--check-only` / `--verify-zip`。
 - **`scripts/verify_safetensors.py`**：全字节偏移完整性校验 + 打印张量数、`ss_steps`、`ss_epoch`、`ss_network_dim/alpha`。
 - **`scripts/calibrate_lora_1_0.py`**：将 LoRA 所有 `*.alpha` 标量无损缩放 `× scale`，把甜点权重固化到原生 `1.00`。
 - **`references/colab_lumina_l4_template.md`**：Colab L4 一键炼丹单元格模板（含免登录 `unsloth/gemma-2-2b` 分词器补丁与自动关机）。
